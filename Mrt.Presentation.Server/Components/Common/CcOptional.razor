@@ -1,0 +1,13 @@
+﻿@if (Value == null)
+{
+    <span class="text-muted">@NullText</span>
+}
+else
+{
+    @Value
+}
+
+@code {
+    [Parameter, EditorRequired] public required object? Value { get; set; }
+    [Parameter] public string NullText { get; set; } = "-";
+}

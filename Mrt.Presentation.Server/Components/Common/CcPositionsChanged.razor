@@ -1,0 +1,27 @@
+﻿@switch (Amount)
+{
+    default:
+    {
+        <span class="text-muted">-</span>
+        break;
+    }
+    case 0:
+    {
+        <span class="badge text-bg-dark">0</span>
+        break;
+    }
+    case > 0:
+    {
+        <span class="badge text-bg-success">@Amount</span>
+        break;
+    }
+    case < 0:
+    {
+        <span class="badge text-bg-danger">@Amount</span>
+        break;
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public required int? Amount { get; set; } = null;
+}

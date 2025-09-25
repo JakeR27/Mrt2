@@ -1,0 +1,143 @@
+﻿@using Mrt.Application
+@using Mrt.Domain.Entities
+@using Mrt.Domain.Entities.Views
+@using Mrt.Presentation.Server.Components.Common
+
+@attribute [StreamRendering]
+@page "/session/{TargetSessionId:guid}"
+@inject IPublicSessionService _service
+
+@if (_isLoadingAll)
+{
+    <div>Session is loading</div>
+}
+else if (_session is null)
+{
+    <div>Session not found</div>
+}
+else
+{
+    <div class="container">
+        <div class="row">
+            @if (_isLoadingDetails is false)
+            {
+                <div class="col-12 col-lg-6">
+                    <dl>
+                        <dt>Session Name</dt>
+                        <dd>@_session.Name</dd>
+
+                        <dt>Session Start</dt>
+                        <dd>@_session.Start</dd>
+                        <dt>Session End</dt>
+                        <dd>@_session.End</dd>
+                        <dt>Session Length</dt>
+                        <dd>@(_session.End - _session.Start)</dd>
+
+                        <dt>Session Type</dt>
+                        <dd>@_session.Type</dd>
+                    </dl>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <dl>
+                        <dt>Track</dt>
+                        <dd>@_session.Layout.Track.Name</dd>
+
+                        <dt>Layout</dt>
+                        <dd>@_session.Layout.Name</dd>
+
+                        <dt>Layout Length</dt>
+                        <dd>@(_session.Layout.LengthMeters)m</dd>
+
+                        <dt>Layout Direction</dt>
+                        <dd>@_session.Layout.Direction</dd>
+                    </dl>
+                </div>
+            }
+            else
+            {
+                <div class="col-12 col-lg-6">session details loading...</div>
+                <div class="d-none d-lg-block col-lg-6">session track details loading...</div>
+            }
+            @if (_isLoadingResults)
+            {
+                <div class="col-12">
+                    session results loading...
+                </div>
+            }
+            else
+            {
+                <div class="col-12">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Position</th>
+                                <th>Number</th>
+                                <th>Drivers</th>
+                                <th>Team</th>
+                                <th>+/-</th>
+                                <th>Grid</th>
+                                <th>Fastest Lap</th>
+                                <th>Average Lap</th>
+                                <th>Lap Count</th>
+                                <th>Total Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var line in _sessionResults)
+                        {
+                            <tr>
+                                <td>
+                                    @if (line.Status == SessionResult.FinishStatus.Finished)
+                                    {
+                                        @line.Position
+                                    }
+                                    else
+                                    {
+                                        @line.Status
+                                    }
+                                </td>
+                                <td><CcCompetitorNumber Number="@line.CompetitorNumber" Scheme="@(("#ffffff", "#000000"))"/></td>
+                                <td>
+                                    @string.Join(",", line.Drivers.Select( d=> d.Name))
+                                </td>
+                                <td><CcOptional Value="@line.Team?.Name" /></td>
+                                <td><CcPositionsChanged Amount="@line.PositionChangeAmount"/></td>
+                                <td><CcOptional Value="@line.GridPosition" /></td>
+                                <td><CcOptional Value="@line.FastestLap" /></td>
+                                <td><CcOptional Value="@line.AverageLap" /></td>
+                                <td><CcOptional Value="@line.LapCount" /></td>
+                                <td><CcOptional Value="@line.TotalTime" /></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public required Guid TargetSessionId { get; set; }
+
+    private bool _isLoadingDetails = true;
+    private bool _isLoadingResults = true;
+
+    private bool _isLoadingAll => _isLoadingDetails && _isLoadingResults;
+
+    private Session? _session = null;
+    private IReadOnlyCollection<SessionResultsLine> _sessionResults = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isLoadingDetails = true;
+        _isLoadingResults = true;
+
+        _session = await _service.FindSessionByIdAsync(TargetSessionId);
+        _isLoadingDetails = false;
+
+        _sessionResults = await _service.GetSessionResultsGridAsync(TargetSessionId);
+        _isLoadingResults = false;
+    }
+
+}

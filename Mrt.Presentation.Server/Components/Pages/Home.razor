@@ -1,0 +1,145 @@
+﻿@using System.ComponentModel.DataAnnotations
+@using Microsoft.EntityFrameworkCore
+@using Mrt.Domain.Entities
+@using Mrt.Infrastructure.Data
+@page "/"
+@inject MrtDbContext _dbc
+
+
+
+
+<PageTitle>Home</PageTitle>
+
+<h1>Add Session!</h1>
+<EditForm Model="@_newSession" OnValidSubmit="_ValidSubmit" FormName="NewSessionForm">
+    <DataAnnotationsValidator/>
+
+    <div class="form-group">
+        <label for="name">Name:</label>
+        <InputText id="name" class="form-control" @bind-Value="_newSession.Name"/>
+        <ValidationMessage For="() => _newSession.Name"></ValidationMessage>
+    </div>
+    <div class="form-group">
+        <label for="start">Start:</label>
+        <InputDate id="start" class="form-control" @bind-Value="_newSession.Start"/>
+        <ValidationMessage For="() => _newSession.Start"></ValidationMessage>
+    </div>
+    <div class="form-group">
+        <label for="end">End:</label>
+        <InputDate id="end" class="form-control" @bind-Value="_newSession.End"/>
+        <ValidationMessage For="() => _newSession.End"></ValidationMessage>
+    </div>
+    <div class="form-group">
+        <label for="layout">Layout:</label>
+        <ValidationMessage For="() => _newSession.LayoutName"></ValidationMessage>
+        <InputSelect id="layout" class="form-control" @bind-Value="_newSession.LayoutName">
+            <option value="@Guid.Empty"></option>
+            @foreach (var layout in _track.Layouts)
+            {
+                <option value="@(layout.Name)">@(layout.Name) (@(layout.Id)</option>
+            }
+        </InputSelect>
+    </div>
+    <div class="form-group">
+        <label for="type">Session Type:</label>
+        <ValidationMessage For="() => _newSession.SessionType"></ValidationMessage>
+        <InputSelect id="type" class="form-control" @bind-Value="_newSession.SessionType">
+            @foreach (var type in Enum.GetValues<Session.SessionType>())
+            {
+                <option value="@((int)type)">@(type.ToString())</option>
+            }
+        </InputSelect>
+    </div>
+    <button type="submit" class="btn btn-success">Submit</button>
+</EditForm>
+
+<h1>Sessions</h1>
+@foreach(var session in _sessions)
+{
+    <div>
+        <h3>@session.Name</h3>
+        <p>Layout: @session.Layout.Name (@session.Layout.LengthMeters m)</p>
+        <p>Type: @session.Type</p>
+    </div>
+}
+
+@code {
+    private IReadOnlyCollection<Session> _sessions = [];
+    private Organisation _organisation = Organisation.Create("Test Organisation");
+    private Track _track;
+
+    [SupplyParameterFromForm(FormName = "NewSessionForm")]
+    private NewSession _newSession { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var tracks = _dbc.Tracks.ToList();
+        var orgs = _dbc.Organisations.ToList();
+        
+        if (!tracks.Any() && !orgs.Any())
+        {
+            _dbc.Add(_organisation);
+            _track = Track.Create(_organisation.Id, "Test Track", "This is a test track");
+            _track.AddLayout("Short Layout", 100, TrackLayout.TrackDirection.Clockwise);
+            _track.AddLayout("Long Layout", 200, TrackLayout.TrackDirection.Clockwise);
+            await _dbc.SaveChangesAsync();
+        }
+        else if (!tracks.Any())
+        {
+            _organisation = orgs.First();
+            _track = Track.Create(_organisation.Id, "Test Track", "This is a test track");
+            _track.AddLayout("Short Layout", 100, TrackLayout.TrackDirection.Clockwise);
+            _track.AddLayout("Long Layout", 200, TrackLayout.TrackDirection.Clockwise);
+            _dbc.Add(_track);
+            await _dbc.SaveChangesAsync();
+        }
+
+        _sessions = _dbc.Sessions.ToList();
+        _track = _dbc.Tracks.Include(t => t.Layouts).First();
+
+        // var firstLayout = track.Layouts.First();
+        // var longLayout = track.Layouts.First(l => l.LengthMeters > 100);
+        // var now = DateTime.Now;
+
+        // _sessions =
+        // [
+        //     Session.Create("Session 1", now, now, firstLayout, Session.SessionType.Race),
+        //     Session.Create("Session 2", now, now, firstLayout, Session.SessionType.Race),
+        //     Session.Create("Session 3", now, now, longLayout, Session.SessionType.Race),
+        // ];
+    }
+
+    public class NewSession
+    {
+        [Required]
+        public string Name { get; set; } = string.Empty;
+        [Required]
+        public DateTimeOffset Start { get; set; } = DateTimeOffset.MinValue;
+        [Required]
+        public DateTimeOffset End { get; set; } = DateTimeOffset.MinValue;
+        [Required]
+        public string LayoutName { get; set; } = string.Empty;
+        [Required]
+        public Session.SessionType SessionType { get; set; } = Session.SessionType.Unknown;
+    }
+
+    private async Task _ValidSubmit()
+    {
+        var layout = _track.Layouts.First(l => l.Name == _newSession.LayoutName);
+
+        var newSession = Session.Create(_newSession.Name, _newSession.Start, _newSession.End, layout, _newSession.SessionType);
+        _dbc.Add(newSession);
+
+        try
+        {
+            await _dbc.SaveChangesAsync();
+        }
+        catch
+        {
+            await Console.Error.WriteLineAsync("failed to save");
+        }
+
+        _sessions = _dbc.Sessions.ToList();
+    }
+
+}

@@ -1,0 +1,14 @@
+﻿@using Mrt.Domain.Entities.Primitives
+@if (Number == null)
+{
+    <span class="badge" style="background-color: @Scheme.PlateColour; color: @Scheme.NumberColour;">?</span>
+}
+else
+{
+    <span class="badge rounded-1" style="background-color: @Scheme.PlateColour; color: @Scheme.NumberColour; border: 1px solid @Scheme.NumberColour; min-width: 3em">@Number</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public required int? Number { get; set; }
+    [Parameter] public NumberplateScheme Scheme { get; set; } = ("#000000", "#ffffff");
+}
